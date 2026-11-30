@@ -170,7 +170,11 @@ docker run --rm \
 
 **Notes:**
 * `-v /var/run/docker.sock:/var/run/docker.sock` — lets Testcontainers create sibling containers.
-* `--group-add 0` — adds the container user to the root group so it can access the Docker socket.
+* `--group-add 0` — adds the container user to the group owning the Docker socket, so it can access it.
+  This works on Docker Desktop for Mac/Windows, where the socket is owned by `root:root`.
+  On Linux hosts (e.g. CI agents) the socket is usually owned by the `docker` group, so use its gid instead:
+  `--group-add $(stat -c %g /var/run/docker.sock)`. Otherwise Testcontainers fails with
+  `PermissionError(13, 'Permission denied')`.
 * `TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal` — tells Testcontainers how to reach the
   PostgreSQL container started on the Docker host (required on Docker Desktop for Mac/Windows;
   on Linux you may also need `--add-host=host.docker.internal:host-gateway`).
