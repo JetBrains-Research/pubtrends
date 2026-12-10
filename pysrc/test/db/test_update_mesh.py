@@ -8,6 +8,7 @@ import psycopg2
 
 from pysrc.papers.db.lucene_searcher import LuceneIndexManager
 from pysrc.papers.db.mesh_terms import MeshRecord
+from pysrc.papers.db.migrations import migrate
 from pysrc.papers.db.pm_postgres_loader import PubmedPostgresLoader
 from pysrc.papers.db.ss_postgres_loader import SemanticScholarPostgresLoader
 from pysrc.papers.utils import SORT_MOST_CITED
@@ -95,10 +96,12 @@ class TestMeshVocabularyPostgres(unittest.TestCase):
         schema = f"mesh_test_{uuid4().hex}"
         temp_dir = tempfile.mkdtemp()
         try:
+            # Isolated schema keeps MeSH vocabulary away from the other tests
             with connection.cursor() as cursor:
                 cursor.execute(f"CREATE SCHEMA {schema}")
                 cursor.execute(f"SET search_path TO {schema}")
             connection.commit()
+            migrate(connection)
 
             records = [
                 MeshRecord("D900001", "Cardiac Event", ["Heart Attack", "Myocardial Infarction"], ["A01"]),
@@ -107,12 +110,13 @@ class TestMeshVocabularyPostgres(unittest.TestCase):
             self.assertEqual(2, replace_mesh_vocabulary(connection, records, release_year=2026))
 
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE SSPublications (ssid TEXT, crc32id BIGINT, year INT)")
-                cursor.execute("CREATE TABLE matview_sscitations (ssid TEXT, crc32id BIGINT, count INT)")
                 cursor.executemany(
-                    "INSERT INTO SSPublications (ssid, crc32id, year) VALUES (%s, %s, %s)",
-                    [("1", 1, 2020), ("2", 2, 2021), ("3", 3, 2022)],
+                    "INSERT INTO SSPublications (ssid, crc32id, year, title, aux) VALUES (%s, %s, %s, %s, '{}')",
+                    [("1", 1, 2020, "Myocardial infarction"),
+                     ("2", 2, 2021, "Cardiac injury"),
+                     ("3", 3, 2022, "Heart attack")],
                 )
+                cursor.execute("REFRESH MATERIALIZED VIEW matview_sscitations")
             connection.commit()
 
             articles = [

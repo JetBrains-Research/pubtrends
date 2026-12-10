@@ -7,6 +7,8 @@ import pytest
 from testcontainers.postgres import PostgresContainer
 
 from pysrc.config import PubtrendsConfig
+from pysrc.papers.db.migrations import migrate
+from pysrc.papers.db.postgres_connector import PostgresConnector
 
 _test_config = None
 _test_container_error = None
@@ -49,6 +51,14 @@ def postgres_test_container():
         PubtrendsConfig._default_postgres_override = override
         stack.callback(setattr, PubtrendsConfig, '_default_postgres_override', None)
         _test_config = PubtrendsConfig(postgres_override=override)
+
+        # Create the database schema the same way as in production
+        connector = PostgresConnector(_test_config, readonly=False)
+        connector.check_connection()
+        try:
+            migrate(connector.postgres_connection)
+        finally:
+            connector.close_connection()
         yield
 
 

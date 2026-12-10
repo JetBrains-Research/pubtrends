@@ -23,7 +23,7 @@ object SemanticScholarLoader {
 
         with(OptionParser()) {
             accepts("resetDatabase", "Reset Database")
-            accepts("index", "Create indexes and materialized views")
+            accepts("index", "Deprecated, indexes and materialized views are created by database migrations")
             accepts("finish", "Finish database loading, update indexes")
             accepts("fillDatabase", "Create and fill database with articles")
                 .withRequiredArg()
@@ -42,6 +42,10 @@ object SemanticScholarLoader {
                 loggerContext.getLogger(Logger.ROOT_LOGGER_NAME).level = Level.DEBUG
             }
 
+            if (options.has("index")) {
+                LOG.warn("Option --index is deprecated, indexes and materialized views are created by database migrations")
+            }
+
             // Load configuration file
             val (config, configPath, settingsRoot) = Config.load()
             LOG.info("Config path: $configPath")
@@ -55,7 +59,6 @@ object SemanticScholarLoader {
                         config["postgres_database"]!!.toString(),
                         config["postgres_username"]!!.toString(),
                         config["postgres_password"]!!.toString(),
-                        options.has("index"),
                         options.has("finish")
                     )
                 } else {

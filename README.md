@@ -54,14 +54,14 @@ For detailed information, see:
 
 1. Copy and modify `config.properties` to `~/.pubtrends/config.properties` with your database credentials and index paths (`pm_lucene_index_path`, `ss_lucene_index_path`).
 
-2. Set up the database and search indexes - see [DATABASE.md](docs/DATABASE.md) for detailed instructions.
+2. Set up the database, apply schema migrations and configure search indexes - see [DATABASE.md](docs/DATABASE.md) for detailed instructions.
 
 3. Build the project JAR package:
    ```bash
    ./gradlew clean shadowJar
    ```
 
-4. Run the comprehensive update pipeline (fetches publications, syncs BM25 text search index, computes embeddings, and updates FAISS vector indexes):
+4. Run the comprehensive update pipeline (applies schema migrations, fetches publications, syncs BM25 text search index, computes embeddings, and updates FAISS vector indexes):
    ```bash
    ./update.sh
    ```

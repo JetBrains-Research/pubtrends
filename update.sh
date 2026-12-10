@@ -99,6 +99,10 @@ retry_command() {
     done
 }
 
+# Bring the database schema up to date before anything writes to the database.
+log "Applying database migrations..."
+retry_command 3 10 uv run python -m pysrc.papers.db.migrations
+
 # Keep the shared MeSH vocabulary current without changing the numbered update stages.
 log "Updating MeSH vocabulary..."
 retry_command 3 10 uv run python pysrc/preprocess/update_mesh.py

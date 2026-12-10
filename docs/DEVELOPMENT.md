@@ -132,7 +132,7 @@ jupyter notebook
 ## Testing
 
 Python database tests use [Testcontainers](https://testcontainers.com/) to automatically start a PostgreSQL 17
-container. No manual database setup is needed — just ensure Docker is running.
+container and apply [schema migrations](../migrations/README.md) to it. No manual database setup is needed — just ensure Docker is running.
 
 ### 1. Python Tests
 

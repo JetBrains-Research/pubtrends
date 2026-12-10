@@ -5,7 +5,8 @@ import org.jetbrains.bio.pubtrends.pm.PublicationType
 import org.jetbrains.exposed.v1.core.Table
 
 /**
- * ORM mapping for [PubmedArticle]
+ * ORM mapping for [PubmedArticle].
+ * Tables and indexes are created by SQL migrations from the top-level `migrations` folder, keep them in sync.
  */
 object PMPublications : Table() {
     val pmid = integer("pmid")
@@ -22,18 +23,9 @@ object PMPublications : Table() {
     val aux = jsonb("aux", AuxInfo::class.java, jsonMapper)
 
     override val primaryKey = PrimaryKey(pmid)
-
-    init {
-        index(false, doi)
-    }
 }
 
 object PMCitations : Table() {
     val pmidOut = integer("pmid_out")
     val pmidIn = integer("pmid_in")
-
-    init {
-        index(false, pmidIn)
-        index(false, pmidOut)
-    }
 }

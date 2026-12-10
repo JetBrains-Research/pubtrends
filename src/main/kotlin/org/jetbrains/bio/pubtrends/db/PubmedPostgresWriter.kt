@@ -1,6 +1,5 @@
 package org.jetbrains.bio.pubtrends.db
 
-import org.jetbrains.bio.pubtrends.pm.PublicationType
 import org.jetbrains.bio.pubtrends.pm.PubmedArticle
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
@@ -29,74 +28,18 @@ open class PubmedPostgresWriter(
             user = username,
             password = password
         )
-        LOG.info("Init transaction started")
+        LOG.info("Check database schema version")
         transaction {
-            LOG.info("Check and create enum publication type")
-            val customTypeExists = exec(
-                "SELECT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'publicationtype');"
-            ) { rs ->
-                rs.next() && (rs.getBoolean("exists"))
-            }
-            if (customTypeExists == false) {
-                exec(
-                    "CREATE TYPE PublicationType AS ENUM " +
-                            "(${PublicationType.values().joinToString(", ") { "'$it'" }});"
-                )
-            }
-
-            LOG.info("Create schemas and tables")
-            SchemaUtils.create(PMPublications, PMCitations)
-
-            LOG.info("Adding tsv vector to table")
-            exec("ALTER TABLE PMPublications ADD COLUMN IF NOT EXISTS tsv TSVECTOR;")
-
-            LOG.info("Creating index pm_title_abstract_index")
-            exec(
-                "CREATE INDEX IF NOT EXISTS pm_title_abstract_index ON PMPublications using GIN (tsv);"
-            )
-            LOG.info("Creating materialized view matview_pmcitations")
-            exec(
-                """
-                create materialized view if not exists matview_pmcitations as
-                SELECT pmid_in as pmid, COUNT(*) AS count
-                FROM PMCitations C
-                GROUP BY pmid_in
-                HAVING COUNT(*) >= 3; -- Ignore tail of 0,1,2 cited papers
-                create index if not exists PMCitation_matview_index on matview_pmcitations using hash (pmid);
-                """
-            )
-            LOG.info("Creating index pmpublications_pmid_year")
-            exec(
-                "CREATE INDEX IF NOT EXISTS pmpublications_pmid_year ON pmpublications (pmid, year);"
-            )
-            LOG.info("Creating index pm_doi_index")
-            exec(
-                "CREATE INDEX IF NOT EXISTS pm_doi_index ON PMPublications using hash (doi);"
-            )
+            checkSchemaVersion()
         }
-        LOG.info("Init transaction finished")
     }
 
     override fun reset() {
         LOG.info("Reset transaction started")
         transaction {
-            LOG.info("Drop materialized view with index")
-            exec(
-                """
-                drop index if exists PMCitation_matview_index;
-                drop materialized view if exists matview_pmcitations;
-                """
-            )
-            LOG.info("Drop other indexes")
-            exec(
-                """
-                DROP INDEX IF EXISTS pm_doi_index;
-                DROP INDEX IF EXISTS pm_title_abstract_index;
-                DROP INDEX IF EXISTS pmpublications_pmid_year;
-                """
-            )
-            LOG.info("Drop tables")
-            SchemaUtils.drop(PMPublications, PMCitations)
+            // Schema is managed by migrations, so only data is removed, materialized view is refreshed on close
+            LOG.info("Truncate tables")
+            exec("TRUNCATE PMPublications, PMCitations;")
             changed = true
         }
         LOG.info("Reset transaction finished")
@@ -223,18 +166,7 @@ open class PubmedPostgresWriter(
             LOG.info("Close transaction started")
             transaction {
                 LOG.info("Update material view matview_pmcitations")
-                exec(
-                    """
-                    do
-                    ${"$$"}
-                    begin
-                    IF exists (select matviewname from pg_matviews where matviewname = 'matview_pmcitations') THEN
-                        refresh materialized view matview_pmcitations;
-                    END IF;
-                    end;
-                    ${"$$"};
-                    """
-                )
+                exec("REFRESH MATERIALIZED VIEW matview_pmcitations;")
             }
             LOG.info("Close transaction finished")
         }

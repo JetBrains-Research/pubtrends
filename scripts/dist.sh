@@ -29,6 +29,7 @@ mkdir -p "${PTV}"
 cp Dockerfile "${PTV}"/
 cp config.properties "${PTV}"/
 cp -r docker-compose "${PTV}"/
+cp -r migrations "${PTV}"/
 cp -r scripts "${PTV}"/
 cp README.md "${PTV}"/
 cp LICENSE.txt "${PTV}"/

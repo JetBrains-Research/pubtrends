@@ -8,6 +8,7 @@ internal const val MAX_DOI_LENGTH = 100
 
 /**
  * Table for storing Semantic Scholar Publications.
+ * Tables and indexes are created by SQL migrations from the top-level `migrations` folder, keep them in sync.
  *
  * @property ssid hex identifier produced by Semantic Scholar
  * @property crc32id ssid encoded by crc32, non-unique identifier that is used for the table index

@@ -71,31 +71,18 @@ class DBWriter {
                     }
 
                     SemanticScholarPostgresWriter::class.java.simpleName -> {
-                        createSemanticScholarPostgresWriter(
-                            db,
-                            initIndexesAndMatView = false,
-                            finishFillDatabase = false
-                        ).use {
+                        createSemanticScholarPostgresWriter(db, finishFillDatabase = false).use {
                             LOG.info("Reset")
                             it.reset()
                         }
-                        createSemanticScholarPostgresWriter(
-                            db,
-                            initIndexesAndMatView = false,
-                            finishFillDatabase = false
-                        ).use {
+                        // Refresh materialized view on close
+                        createSemanticScholarPostgresWriter(db, finishFillDatabase = true).use {
                             LOG.info("Store")
                             it.store(
                                 SS_REQUIRED_ARTICLES + SS_EXTRA_ARTICLES,
                                 SS_REQUIRED_CITATIONS + SS_EXTRA_CITATIONS
                             )
                         }
-                        // Create indexes and update them
-                        createSemanticScholarPostgresWriter(
-                            db,
-                            initIndexesAndMatView = true,
-                            finishFillDatabase = true
-                        ).close()
                     }
 
                     else -> LOG.error("Unknown arg $writer")
@@ -108,12 +95,10 @@ class DBWriter {
 
         private fun createSemanticScholarPostgresWriter(
             db: DbParams,
-            initIndexesAndMatView: Boolean,
             finishFillDatabase: Boolean
         ): SemanticScholarPostgresWriter {
             return SemanticScholarPostgresWriter(
-                db.host, db.port, db.database, db.username, db.password,
-                initIndexesAndMatView, finishFillDatabase
+                db.host, db.port, db.database, db.username, db.password, finishFillDatabase
             )
         }
 

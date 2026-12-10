@@ -38,6 +38,22 @@ synchronous_commit = off
 
 You can check current settings by command `SHOW ALL;` in psql console.
 
+### Schema Migrations
+
+The database schema is defined by versioned SQL migrations in the [migrations](../migrations) folder.
+Apply them from the PubTrends folder to the database configured in `~/.pubtrends/config.properties`
+after creating the database and after each PubTrends update (`update.sh` does it automatically):
+
+```bash
+uv run python -m pysrc.papers.db.migrations          # apply pending migrations
+uv run python -m pysrc.papers.db.migrations status   # list applied and pending migrations
+```
+
+Loaders refuse to work with a database which is not migrated.
+The first migration is a baseline of the schema created by earlier PubTrends versions,
+applying it to an existing database only creates missing objects.
+See [migrations/README.md](../migrations/README.md) for details and how to add a migration.
+
 ### PostgreSQL with Vector Extension
 
 For semantic search and embeddings, launch pgvector:
@@ -54,7 +70,7 @@ docker run --rm --name pgvector -p 5430:5432 \
 
 ## Papers Downloading and Processing
 
-PostgreSQL should be configured and launched before proceeding.
+PostgreSQL should be configured, launched and migrated (see [Schema Migrations](#schema-migrations)) before proceeding.
 
 ### Pubmed
 
@@ -69,7 +85,8 @@ Command line options supported:
 * `fillDatabase` - option to fill a database with Pubmed data. Can be interrupted at any moment.
 * `lastId` - force downloading from given id from articles pack `pubmed20n{lastId+1}.xml`.
 
-Updates - add the following line to crontab:
+Updates - add the following line to crontab, or schedule `update.sh` which also applies migrations
+and updates search indexes:
 
 ```bash
 crontab -e
@@ -94,7 +111,9 @@ set -euox pipefail
 
 DATE="2022-05-01"
 PUBTRENDS_JAR=
+PUBTRENDS_DIR=
 
+(cd "$PUBTRENDS_DIR" && uv run python -m pysrc.papers.db.migrations)
 wget https://s3-us-west-2.amazonaws.com/ai2-s2-research-public/open-corpus/$DATE/manifest.txt
 echo "" > complete.txt
 N=$(cat manifest.txt | grep corpus | wc -l)
@@ -107,7 +126,7 @@ cat manifest.txt | grep corpus | while read -r file; do
       echo "$file" >> complete.txt
    fi;
 done
-java -cp $PUBTRENDS_JAR org.jetbrains.bio.pubtrends.ss.SemanticScholarLoader --index --finish
+java -cp $PUBTRENDS_JAR org.jetbrains.bio.pubtrends.ss.SemanticScholarLoader --finish
 ```
 
 #### Windows 10 PowerShell
@@ -115,6 +134,8 @@ java -cp $PUBTRENDS_JAR org.jetbrains.bio.pubtrends.ss.SemanticScholarLoader --i
 ```powershell
 $DATE = "2023-03-14"
 $PUBTRENDS_JAR =
+$PUBTRENDS_DIR =
+Push-Location $PUBTRENDS_DIR; uv run python -m pysrc.papers.db.migrations; Pop-Location
 curl.exe -o .\manifest.txt https://s3-us-west-2.amazonaws.com/ai2-s2-research-public/open-corpus/$DATE/manifest.txt
 echo "" > .\complete.txt
 foreach ($file in Get-Content .\manifest.txt) {
@@ -127,7 +148,7 @@ foreach ($file in Get-Content .\manifest.txt) {
        echo $file >> .\complete.txt
     }
 }
-java -cp $PUBTRENDS_JAR org.jetbrains.bio.pubtrends.ss.SemanticScholarLoader --index --finish
+java -cp $PUBTRENDS_JAR org.jetbrains.bio.pubtrends.ss.SemanticScholarLoader --finish
 ```
 
 ## Updating Embeddings
@@ -171,7 +192,8 @@ Supplementary concepts are optional because they mostly contain chemical names. 
 `--supplementary` to download the matching `c<year>.bin`, or use `--supplementary-file` to load a
 local copy. A release year already loaded is skipped; use `--force` to reload it. The updater
 stages records and replaces the active tables in one transaction, so download, parsing, or
-database failures preserve the previous vocabulary. `update.sh` checks for new releases before
+database failures preserve the previous vocabulary. The vocabulary tables are created by
+[schema migrations](#schema-migrations). `update.sh` checks for new releases before
 its regular numbered update stages.
 
 ## Deployment

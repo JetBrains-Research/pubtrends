@@ -10,41 +10,12 @@ import requests
 
 from pysrc.config import PubtrendsConfig
 from pysrc.papers.db.mesh_terms import parse_mesh_ascii
+from pysrc.papers.db.migrations import check_migrated
 
 logger = logging.getLogger(__name__)
 
 MESH_BASE_URL = "https://nlmpubs.nlm.nih.gov/projects/mesh"
 MESH_BATCH_SIZE = 1000
-
-SCHEMA_STATEMENTS = (
-    """CREATE TABLE IF NOT EXISTS pmmeshdescriptors (
-           ui VARCHAR(16) PRIMARY KEY,
-           heading VARCHAR(96) NOT NULL
-       )""",
-    """CREATE TABLE IF NOT EXISTS pmmeshterms (
-           ui VARCHAR(16) NOT NULL,
-           term VARCHAR(96) NOT NULL,
-           is_heading BOOLEAN NOT NULL,
-           term_key TEXT GENERATED ALWAYS AS
-               (phraseto_tsquery('english', term)::text) STORED,
-           PRIMARY KEY (ui, term)
-       )""",
-    """CREATE TABLE IF NOT EXISTS pmmeshtree (
-           ui VARCHAR(16) NOT NULL,
-           tree_number VARCHAR(128) NOT NULL,
-           PRIMARY KEY (ui, tree_number)
-       )""",
-    """CREATE TABLE IF NOT EXISTS pmmeshmetadata (
-           key VARCHAR(32) PRIMARY KEY,
-           value TEXT NOT NULL
-       )""",
-    "ALTER TABLE pmmeshterms ADD COLUMN IF NOT EXISTS term_key TEXT "
-    "GENERATED ALWAYS AS (phraseto_tsquery('english', term)::text) STORED",
-    "CREATE INDEX IF NOT EXISTS pmmeshterms_term_key_idx ON pmmeshterms (term_key)",
-    "CREATE INDEX IF NOT EXISTS pmmeshterms_ui_idx ON pmmeshterms (ui)",
-    "CREATE INDEX IF NOT EXISTS pmmeshtree_tree_number_idx "
-    "ON pmmeshtree (tree_number text_pattern_ops)",
-)
 
 
 def descriptor_url(name: str, year: int) -> str:
@@ -97,12 +68,10 @@ def _require_records(records, source: str):
 
 
 def replace_mesh_vocabulary(connection, records, release_year=None, supplementary=False) -> int:
-    """Stage a complete release, then atomically replace the active MeSH vocabulary."""
+    """Stage a complete release, then atomically replace the active MeSH vocabulary.
+    Vocabulary tables are created by database migrations, see pysrc.papers.db.migrations."""
     with connection:
         with connection.cursor() as cursor:
-            for statement in SCHEMA_STATEMENTS:
-                cursor.execute(statement)
-
             cursor.execute(
                 """CREATE TEMP TABLE _mesh_stage_descriptors (
                        ui VARCHAR(16) PRIMARY KEY,
@@ -238,6 +207,7 @@ def update_mesh_vocabulary(config=None, year=None, file=None, supplementary=Fals
         raise ValueError("A release year is required to download supplementary concepts")
 
     with closing(_database_connection(config)) as connection:
+        check_migrated(connection)
         loaded_year, loaded_supplementary = _loaded_release(connection)
     already_loaded = False
     if not force and release_year is not None and loaded_year is not None:
